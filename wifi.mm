@@ -15,7 +15,7 @@
 using namespace Napi;
 
 typedef struct NetworkItem {
-  char *ssid;
+  std::string ssid;
   int rssi;
 } NetworkItem;
 
@@ -68,7 +68,7 @@ private:
       // NSLog(@"Channel: %@", network.wlanChannel);
       if (network.ssid) {
         NetworkItem element = NetworkItem();
-        element.ssid = (char *)[[network ssid] UTF8String];
+        element.ssid = [[network ssid] UTF8String];
         element.rssi = network.rssiValue;
         networks.push_back(element);
       }
@@ -80,26 +80,19 @@ private:
 class WifiConnectWorker : public AsyncWorker {
 public:
   WifiConnectWorker(const char *_ssid, const char *_password, Function callback)
-      : AsyncWorker(callback) {
-        ssid = (char *)malloc(sizeof(_ssid));
-        password = (char *)malloc(sizeof(_password));
-        strcpy(ssid, _ssid);
-        strcpy(password, _password);
-      }
+      : AsyncWorker(callback), ssid(_ssid), password(_password) {}
   ~WifiConnectWorker() {}
   void Execute() override { connect_network(); }
   void OnOK() override {
-    free(ssid);
-    free(password);
     HandleScope scope(Env());
     Napi::Boolean ret = Napi::Boolean::New(Env(), res);
     Callback().Call(Env().Global(), {ret});
   }
 
 private:
-  bool res;
-  char *ssid;
-  char *password;
+  bool res = false;
+  std::string ssid;
+  std::string password;
   void connect_network() {
     CWInterface *wifiInterface = [[CWWiFiClient sharedWiFiClient] interface];
     if (!wifiInterface) {
@@ -108,8 +101,8 @@ private:
 
     NSLog(@"Ineterface %@ is found", [wifiInterface interfaceName]);
     NSError *err = nil;
-    NSString *ns_ssid = [NSString stringWithUTF8String:ssid];
-    NSString *ns_pass = [NSString stringWithUTF8String:password];
+    NSString *ns_ssid = [NSString stringWithUTF8String:ssid.c_str()];
+    NSString *ns_pass = [NSString stringWithUTF8String:password.c_str()];
 
     bool apFound = false;
     for (CWNetwork *network in [wifiInterface cachedScanResults]) {
